@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>单词马里奥</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root {
+  --mario-red: #E52521;
+  --mario-blue: #049CD8;
+  --mario-yellow: #FBD000;
+  --mario-green: #43B047;
+  --ground: #C84C09;
+  --sky: #5C94FC;
+  --brick: #C84C09;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { 
+  height: 100%; overflow: hidden; 
+  font-family: 'PingFang SC', 'Noto Sans SC', sans-serif;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  background: var(--sky);
+}
+/* Pixel-style border */
+@font-face {
+  font-family: 'Pixel';
+  src: local('Press Start 2P'), local('Monospace');
+}
+
+/* ========== LOGIN SCREEN ========== */
+.login-screen {
+  position: fixed; inset: 0;
+  background: linear-gradient(180deg, #5C94FC 0%, #049CD8 60%, #C84C09 60%, #8B4513 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 100;
+}
+.login-title {
+  font-size: 48px; color: #fff; text-shadow: 3px 3px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+  margin-bottom: 12px; letter-spacing: 4px;
+}
+.login-subtitle {
+  font-size: 18px; color: #FBD000; margin-bottom: 40px;
+  text-shadow: 1px 1px 0 #000;
+}
+.login-input {
+  width: 260px; padding: 14px 18px; margin: 8px 0;
+  border: 3px solid #000; border-radius: 12px;
+  font-size: 20px; text-align: center;
+  background: #fff; outline: none;
+}
+.login-input:focus { border-color: var(--mario-red); }
+.login-btn {
+  width: 260px; padding: 16px; margin-top: 20px;
+  background: var(--mario-red); color: #fff;
+  border: 3px solid #000; border-radius: 12px;
+  font-size: 22px; font-weight: bold;
+  cursor: pointer; letter-spacing: 2px;
+  text-shadow: 1px 1px 0 #000;
+  box-shadow: 0 4px 0 #8B0000;
+  transition: transform 0.1s;
+}
+.login-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #8B0000; }
+.login-error { color: #FBD000; font-size: 14px; margin-top: 10px; min-height: 20px; }
+
+/* ========== WORLD MAP ========== */
+.world-map {
+  position: fixed; inset: 0;
+  background: linear-gradient(180deg, #5C94FC 0%, #049CD8 50%, #43B047 50%, #228B22 80%, #C84C09 80%, #8B4513 100%);
+  display: none; flex-direction: column; align-items: center; padding-top: 30px;
+  overflow-y: auto;
+}
+.player-info {
+  position: absolute; top: 10px; right: 15px;
+  color: #fff; font-size: 14px; text-shadow: 1px 1px 0 #000;
+  display: flex; gap: 15px;
+}
+.world-title { font-size: 32px; color: #fff; text-shadow: 2px 2px 0 #000; margin: 20px 0; }
+.worlds { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 10px; max-width: 600px; }
+.world-card {
+  width: 120px; padding: 16px 8px; border-radius: 16px;
+  border: 3px solid #000; text-align: center; cursor: pointer;
+  transition: transform 0.15s;
+}
+.world-card:active { transform: scale(0.95); }
+.world-card.locked { opacity: 0.5; filter: grayscale(100%); cursor: not-allowed; }
+.world-card.w1 { background: #228B22; } /* Forest */
+.world-card.w2 { background: #FF6347; } /* Food */
+.world-card.w3 { background: #FFD700; } /* Sports */
+.world-card.w4 { background: #4B0082; } /* Space */
+.world-card.w5 { background: #FF69B4; } /* Castle */
+.world-emoji { font-size: 36px; display: block; }
+.world-name { color: #fff; font-size: 16px; font-weight: bold; text-shadow: 1px 1px 0 #000; margin-top: 6px; }
+.world-progress { color: #fff; font-size: 12px; margin-top: 4px; }
+
+/* ========== GAME SCREEN ========== */
+.game-screen {
+  position: fixed; inset: 0;
+  background: linear-gradient(180deg, #5C94FC 0%, #87CEEB 70%, #C84C09 70%, #8B4513 100%);
+  display: none; flex-direction: column; align-items: center;
+}
+.game-hud {
+  width: 100%; display: flex; justify-content: space-between; padding: 12px 20px;
+  color: #fff; font-size: 16px; text-shadow: 1px 1px 0 #000;
+  position: absolute; top: 0; z-index: 10;
+}
+.game-hud .coins { color: #FBD000; font-weight: bold; }
+.game-hud .lives { color: #FF6B6B; }
+.combo-bar {
+  width: 80%; height: 8px; background: rgba(255,255,255,0.3); border-radius: 4px;
+  position: absolute; top: 55px; left: 10%; overflow: hidden;
+}
+.combo-fill { height: 100%; background: var(--mario-yellow); width: 0%; transition: width 0.3s; }
+.combo-fill.fire { background: #FF4500; }
+.combo-fill.star { background: #FFF; animation: starPulse 0.3s infinite; }
+@keyframes starPulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+.word-card-area {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  width: 100%; padding: 80px 20px 20px;
+}
+.word-card {
+  background: #fff; border: 4px solid #000; border-radius: 20px;
+  padding: 30px; text-align: center; width: 90%; max-width: 400px;
+  box-shadow: 0 8px 0 rgba(0,0,0,0.3);
+}
+.word-en { font-size: 42px; font-weight: bold; color: var(--mario-red); margin-bottom: 10px; letter-spacing: 2px; }
+.word-hint { font-size: 16px; color: #999; margin-bottom: 20px; }
+
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 10px; }
+.option-btn {
+  padding: 16px 8px; border: 3px solid #000; border-radius: 14px;
+  font-size: 18px; cursor: pointer; background: #fff;
+  transition: transform 0.1s, background 0.2s;
+}
+.option-btn:active { transform: scale(0.95); }
+.option-btn.correct { background: #43B047; color: #fff; border-color: #2E7D32; }
+.option-btn.wrong { background: #E52521; color: #fff; border-color: #B71C1C; animation: shake 0.3s; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+
+.mnemonic-box {
+  display: none; margin-top: 15px; padding: 12px; background: #FFF9C4;
+  border: 2px dashed #F9A825; border-radius: 10px; font-size: 15px; color: #555;
+}
+.mnemonic-box.show { display: block; }
+
+.feedback-overlay {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.5); z-index: 50;
+}
+.feedback-text {
+  font-size: 60px; color: #fff; text-shadow: 3px 3px 0 #000;
+  animation: bounceIn 0.4s;
+}
+@keyframes bounceIn { 0%{transform:scale(0)} 70%{transform:scale(1.2)} 100%{transform:scale(1)} }
+
+/* Boss screen */
+.boss-screen { display: none; }
+.boss-input-area { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 20px; }
+.boss-input {
+  width: 60%; padding: 14px; border: 3px solid #000; border-radius: 12px;
+  font-size: 24px; text-align: center; letter-spacing: 3px;
+}
+.boss-submit {
+  padding: 14px 24px; background: var(--mario-red); color: #fff;
+  border: 3px solid #000; border-radius: 12px; font-size: 18px; font-weight: bold; cursor: pointer;
+}
+
+/* Level complete */
+.level-complete {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+  flex-direction: column; align-items: center; justify-content: center; z-index: 60;
+}
+.level-complete h2 { color: #FBD000; font-size: 36px; text-shadow: 2px 2px 0 #000; margin-bottom: 15px; }
+.level-complete p { color: #fff; font-size: 20px; margin: 5px 0; }
+.level-complete button {
+  margin-top: 25px; padding: 16px 40px; background: var(--mario-green); color: #fff;
+  border: 3px solid #000; border-radius: 12px; font-size: 22px; font-weight: bold; cursor: pointer;
+  box-shadow: 0 4px 0 #2E7D32;
+}
+
+/* Ghost hint */
+.ghost-tag {
+  display: inline-block; padding: 2px 8px; background: #9C27B0; color: #fff;
+  border-radius: 8px; font-size: 11px; margin-left: 6px;
+  animation: ghostFloat 2s infinite;
+}
+@keyframes ghostFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: #333; color: #fff; padding: 10px 24px; border-radius: 20px;
+  font-size: 16px; z-index: 70; opacity: 0; transition: opacity 0.3s;
+}
+.toast.show { opacity: 1; }
+
+/* Pipe decoration */
+.pipe { width: 60px; height: 40px; background: #43B047; border: 3px solid #000; border-radius: 8px 8px 0 0; position: absolute; bottom: 0; }
+.pipe::after { content: ''; display: block; width: 76px; height: 20px; background: #43B047; border: 3px solid #000; border-radius: 10px; position: absolute; top: -6px; left: -8px; }
+</style>
+</head>
+<body>
+
+<!-- ====== LOGIN ====== -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-title">🍄 单词马里奥</div>
+  <div class="login-subtitle">学单词，救公主！</div>
+  <input class="login-input" id="nicknameInput" type="text" placeholder="你的昵称" maxlength="10" autocomplete="off">
+  <input class="login-input" id="pinInput" type="password" placeholder="4位密码" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+  <button class="login-btn" onclick="login()">🚀 开 始 闯 关</button>
+  <div class="login-error" id="loginError"></div>
+</div>
+
+<!-- ====== WORLD MAP ====== -->
+<div class="world-map" id="worldMap">
+  <div class="world-title">🗺️ 选择世界</div>
+  <div class="worlds" id="worldsContainer"></div>
+  <div style="position:absolute; bottom:15px; left:15px;">
+    <button onclick="showDashboard()" style="padding:8px 16px;background:#333;color:#fff;border:2px solid #000;border-radius:10px;font-size:14px;cursor:pointer;">📊 学习记录</button>
+  </div>
+</div>
+
+<!-- ====== GAME SCREEN ====== -->
+<div class="game-screen" id="gameScreen">
+  <div class="game-hud">
+    <span>⭐ <span id="hudCoins">0</span></span>
+    <span id="hudLevel"></span>
+    <span>❤️ <span id="hudLives">3</span></span>
+  </div>
+  <div class="combo-bar"><div class="combo-fill" id="comboFill"></div></div>
+
+  <div class="word-card-area">
+    <div class="word-card">
+      <div class="word-en" id="wordEn"></div>
+      <div class="word-hint" id="wordHint"></div>
+      <div class="options" id="optionsContainer"></div>
+      <div class="mnemonic-box" id="mnemonicBox"></div>
+      <!-- Boss mode -->
+      <div class="boss-input-area" id="bossArea" style="display:none">
+        <input class="boss-input" id="bossInput" type="text" placeholder="输入英文单词" autocomplete="off" autocapitalize="off">
+        <button class="boss-submit" onclick="checkBoss()">🔨</button>
+      </div>
+    </div>
+  </div>
+  <div style="position:absolute; bottom:0; left:0; right:0; height:60px; display:flex; justify-content:space-around;">
+    <div class="pipe" style="left:20px;"></div>
+    <div class="pipe" style="left:45%;"></div>
+    <div class="pipe" style="right:20px;"></div>
+  </div>
+</div>
+
+<!-- ====== OVERLAYS ====== -->
+<div class="feedback-overlay" id="feedbackOverlay"><div class="feedback-text" id="feedbackText"></div></div>
+<div class="level-complete" id="levelComplete">
+  <h2>🎉 关卡通过！</h2>
+  <p>⭐ 获得金币: <span id="earnedCoins">0</span></p>
+  <p>🔥 最高连击: <span id="maxCombo">0</span></p>
+  <p>⚡ 新词: <span id="newWords">0</span> | 👻 复习: <span id="ghostWords">0</span></p>
+  <button onclick="nextLevel()">下一关 →</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== CONFIG ====================
+const CONFIG = {
+  wordsUrl: 'words.json',
+  wordsPerLevel: 5,       // regular level
+  bossWordsCount: 8,      // boss level
+  levelsPerWorld: 10,     // levels 1-9 regular, 10 = boss
+  livesPerLevel: 3,
+  mnemonicAfterWrong: 2,
+  comboFire: 5,           // combo to get fire flower
+  comboStar: 10,          // combo to get star
+  reviewIntervalDays: [1, 3, 7, 15],  // Ebbinghaus intervals
+};
+
+// ==================== STATE ====================
+let state = {
+  nickname: '',
+  pin: '',
+  progress: {},          // { "w1": { highestLevel: 0, completed: [1,2,3], ghostWords: {...} } }
+  currentWorld: 0,
+  currentLevel: 0,
+  currentMode: 'normal', // 'normal' | 'boss'
+  levelWords: [],        // words for current level
+  wordIndex: 0,
+  coins: 0,
+  lives: 3,
+  combo: 0,
+  wrongCount: 0,
+  earnedCoins: 0,
+  maxCombo: 0,
+  newWordCount: 0,
+  ghostWordCount: 0,
+};
+
+// ==================== AUDIO ====================
+const Audio = {
+  ctx: null,
+  init() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  },
+  play(freq, duration, type='square') {
+    this.init();
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(); osc.stop(this.ctx.currentTime + duration);
+  },
+  coin() { this.play(988, 0.1); setTimeout(() => this.play(1319, 0.15), 100); },
+  jump() { this.play(523, 0.12); },
+  wrong() { this.play(200, 0.2, 'sawtooth'); },
+  fireFlower() { [523,659,784,1047].forEach((f,i) => setTimeout(() => this.play(f,0.15), i*80)); },
+  star() { [523,659,784,1047,784,1047].forEach((f,i) => setTimeout(() => this.play(f,0.1), i*60)); },
+  levelUp() { [523,659,784,1047,1319].forEach((f,i) => setTimeout(() => this.play(f,0.2), i*120)); },
+};
+
+// ==================== WORDS DATA ====================
+let ALL_WORDS = [];
+
+async function loadWords() {
+  try {
+    const resp = await fetch(CONFIG.wordsUrl);
+    const data = await resp.json();
+    ALL_WORDS = data.words || [];
+    console.log(`Loaded ${ALL_WORDS.length} words`);
+  } catch(e) {
+    console.error('Failed to load words:', e);
+  }
+}
+
+// ==================== WORLD MAP ====================
+const WORLDS = [
+  { id: 1, name: '奇幻森林', emoji: '🌳', color: 'w1', topic: '动物与自然' },
+  { id: 2, name: '美食王国', emoji: '🍕', color: 'w2', topic: '食物与日常' },
+  { id: 3, name: '竞技场', emoji: '⚽', color: 'w3', topic: '运动与身体' },
+  { id: 4, name: '星际基地', emoji: '🚀', color: 'w4', topic: '科技与太空' },
+  { id: 5, name: '魔法城堡', emoji: '🏰', color: 'w5', topic: '家庭与学校' },
+];
+
+function getWorldKey(worldId) { return `w${worldId}`; }
+
+function getWorldProgress(worldId) {
+  const key = getWorldKey(worldId);
+  const p = state.progress[key] || { highestLevel: 0, completed: [], ghostWords: {} };
+  return p;
+}
+
+function isWorldUnlocked(worldId) {
+  if (worldId === 1) return true;
+  const prevKey = getWorldKey(worldId - 1);
+  const prev = state.progress[prevKey] || { highestLevel: 0 };
+  return prev.highestLevel >= CONFIG.levelsPerWorld / 2; // unlock when previous world 50% done
+}
+
+function renderWorldMap() {
+  const container = document.getElementById('worldsContainer');
+  container.innerHTML = WORLDS.map(w => {
+    const unlocked = isWorldUnlocked(w.id);
+    const prog = getWorldProgress(w.id);
+    const pct = Math.round((prog.completed.length / CONFIG.levelsPerWorld) * 100);
+    return `
+      <div class="world-card ${w.color} ${unlocked ? '' : 'locked'}" 
+           onclick="${unlocked ? `startWorld(${w.id})` : ''}">
+        <span class="world-emoji">${w.emoji}</span>
+        <div class="world-name">${w.name}</div>
+        <div class="world-progress">${pct}% (${prog.completed.length}/${CONFIG.levelsPerWorld})</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ==================== LOGIN ====================
+function login() {
+  const nickname = document.getElementById('nicknameInput').value.trim();
+  const pin = document.getElementById('pinInput').value.trim();
+  const err = document.getElementById('loginError');
+  
+  if (!nickname) { err.textContent = '请输入昵称'; return; }
+  if (!pin || pin.length !== 4 || !/^\d{4}$/.test(pin)) { err.textContent = '请输入4位数字密码'; return; }
+
+  state.nickname = nickname;
+  state.pin = pin;
+  
+  // Load progress from localStorage
+  loadProgress();
+  
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('worldMap').style.display = 'flex';
+  renderWorldMap();
+  Audio.coin();
+}
+
+function loadProgress() {
+  const key = `wordmario_${state.nickname}_${state.pin}`;
+  const saved = localStorage.getItem(key);
+  if (saved) {
+    try {
+      const data = JSON.parse(saved);
+      state.progress = data.progress || {};
+      state.coins = data.coins || 0;
+    } catch(e) {}
+  }
+}
+
+function saveProgress() {
+  const key = `wordmario_${state.nickname}_${state.pin}`;
+  const data = {
+    progress: state.progress,
+    coins: state.coins,
+    lastPlayed: new Date().toISOString(),
+  };
+  localStorage.setItem(key, JSON.stringify(data));
+  // TODO: COS sync
+}
+
+// ==================== START LEVEL ====================
+function startWorld(worldId) {
+  state.currentWorld = worldId;
+  const prog = getWorldProgress(worldId);
+  const nextLevel = (prog.highestLevel || 0) + 1;
+  if (nextLevel > CONFIG.levelsPerWorld) {
+    showToast('这个世界已经通关啦！🎉');
+    return;
+  }
+  startLevel(worldId, nextLevel);
+}
+
+function startLevel(worldId, levelNum) {
+  state.currentWorld = worldId;
+  state.currentLevel = levelNum;
+  state.levelWords = [];
+  state.wordIndex = 0;
+  state.lives = CONFIG.livesPerLevel;
+  state.combo = 0;
+  state.wrongCount = 0;
+  state.earnedCoins = 0;
+  state.maxCombo = 0;
+  state.newWordCount = 0;
+  state.ghostWordCount = 0;
+
+  const isBoss = (levelNum === CONFIG.levelsPerWorld);
+  state.currentMode = isBoss ? 'boss' : 'normal';
+
+  // Pick words
+  const prog = getWorldProgress(worldId);
+  const allWords = ALL_WORDS; // In future: filter by world topic
+  const completed = new Set(prog.completed.flatMap(lvl => 
+    (state.progress[getWorldKey(worldId)]?.levelWords?.[lvl] || [])
+  ));
+
+  // New words (not yet in this world)
+  const newWords = allWords.filter(w => !completed.has(w.en)).slice(0, CONFIG.wordsPerLevel);
+  
+  // Ghost words (from Ebbinghaus review)
+  const ghostWords = getGhostWords(worldId).slice(0, 3);
+  
+  state.levelWords = [...newWords, ...ghostWords].sort(() => Math.random() - 0.5);
+  if (isBoss) {
+    state.levelWords = allWords.filter(w => completed.has(w.en)).slice(0, CONFIG.bossWordsCount);
+    if (state.levelWords.length < 3) state.levelWords = allWords.slice(0, CONFIG.bossWordsCount);
+  }
+  
+  state.newWordCount = newWords.length;
+  state.ghostWordCount = ghostWords.length;
+
+  document.getElementById('worldMap').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'flex';
+  document.getElementById('hudLevel').textContent = `W${worldId}-${levelNum}${isBoss ? ' 👑BOSS' : ''}`;
+  document.getElementById('hudCoins').textContent = state.coins;
+  updateComboBar();
+  
+  if (isBoss) {
+    document.getElementById('optionsContainer').style.display = 'none';
+    document.getElementById('bossArea').style.display = 'flex';
+  } else {
+    document.getElementById('optionsContainer').style.display = 'grid';
+    document.getElementById('bossArea').style.display = 'none';
+  }
+
+  showWord();
+}
+
+function getGhostWords(worldId) {
+  const key = getWorldKey(worldId);
+  const ghostData = state.progress[key]?.ghostWords || {};
+  const now = new Date();
+  const due = [];
+  
+  for (const [wordEn, data] of Object.entries(ghostData)) {
+    const lastReview = new Date(data.lastReview);
+    const daysSince = Math.floor((now - lastReview) / (1000 * 60 * 60 * 24));
+    const nextReview = CONFIG.reviewIntervalDays[data.reviewCount] || 15;
+    if (daysSince >= nextReview) {
+      due.push(ALL_WORDS.find(w => w.en === wordEn) || { en: wordEn, cn: data.cn });
+    }
+  }
+  return due;
+}
+
+// ==================== GAMEPLAY ====================
+function showWord() {
+  if (state.wordIndex >= state.levelWords.length) {
+    completeLevel();
+    return;
+  }
+
+  const word = state.levelWords[state.wordIndex];
+  state.wrongCount = 0;
+  
+  document.getElementById('wordEn').textContent = word.en;
+  document.getElementById('wordHint').textContent = `词性: ${word.pos || 'n.'}`;
+  document.getElementById('mnemonicBox').classList.remove('show');
+  document.getElementById('mnemonicBox').textContent = '';
+  
+  if (state.currentMode === 'boss') {
+    document.getElementById('wordHint').textContent = `中文意思: ${word.cn}`;
+    document.getElementById('bossInput').value = '';
+    document.getElementById('bossInput').focus();
+    return;
+  }
+
+  // Generate options: 1 correct + 3 random wrong
+  const correct = word.cn;
+  const wrongs = ALL_WORDS
+    .filter(w => w.cn !== correct && !state.levelWords.slice(state.wordIndex).some(lw => lw.cn === w.cn))
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 3)
+    .map(w => w.cn);
+  
+  const options = [correct, ...wrongs].sort(() => Math.random() - 0.5);
+  
+  const container = document.getElementById('optionsContainer');
+  container.innerHTML = options.map((opt, i) => `
+    <button class="option-btn" onclick="selectAnswer(${i}, '${opt.replace(/'/g, "\\'")}', '${correct.replace(/'/g, "\\'")}')">${opt}</button>
+  `).join('');
+}
+
+function selectAnswer(idx, selected, correct) {
+  const btns = document.querySelectorAll('.option-btn');
+  
+  if (selected === correct) {
+    btns[idx].classList.add('correct');
+    onCorrect();
+  } else {
+    btns[idx].classList.add('wrong');
+    state.wrongCount++;
+    
+    // Show correct answer
+    btns.forEach((b, i) => {
+      if (b.textContent === correct) b.classList.add('correct');
+    });
+    
+    if (state.wrongCount >= CONFIG.mnemonicAfterWrong) {
+      showMnemonic();
+    }
+    
+    state.combo = 0;
+    state.lives--;
+    updateHUD();
+    updateComboBar();
+    Audio.wrong();
+    
+    if (state.lives <= 0) {
+      setTimeout(() => gameOver(), 600);
+    } else {
+      setTimeout(() => nextWord(), 800);
+    }
+  }
+}
+
+function onCorrect() {
+  state.combo++;
+  state.earnedCoins += state.combo >= CONFIG.comboStar ? 3 : (state.combo >= CONFIG.comboFire ? 2 : 1);
+  if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+  
+  state.coins++;
+  updateHUD();
+  updateComboBar();
+  
+  if (state.combo >= CONFIG.comboStar) Audio.star();
+  else if (state.combo >= CONFIG.comboFire) Audio.fireFlower();
+  else Audio.coin();
+  
+  // Record ghost word for Ebbinghaus
+  const word = state.levelWords[state.wordIndex];
+  recordGhostWord(word);
+  
+  showFeedback(state.combo >= CONFIG.comboStar ? '⭐ 无敌星！' : (state.combo >= CONFIG.comboFire ? '🔥 火焰花！' : '👍'));
+  
+  setTimeout(() => nextWord(), 500);
+}
+
+function showMnemonic() {
+  const word = state.levelWords[state.wordIndex];
+  const box = document.getElementById('mnemonicBox');
+  if (word.mnemonic) {
+    box.textContent = `💡 巧记: ${word.mnemonic}`;
+  } else {
+    box.textContent = `💡 多读几遍试试: ${word.en} = ${word.cn}`;
+  }
+  box.classList.add('show');
+}
+
+function recordGhostWord(word) {
+  const key = getWorldKey(state.currentWorld);
+  if (!state.progress[key]) state.progress[key] = { highestLevel: 0, completed: [], ghostWords: {}, levelWords: {} };
+  const gw = state.progress[key].ghostWords;
+  
+  if (gw[word.en]) {
+    gw[word.en].reviewCount = (gw[word.en].reviewCount || 0) + 1;
+    gw[word.en].lastReview = new Date().toISOString();
+  } else {
+    gw[word.en] = {
+      cn: word.cn,
+      reviewCount: 0,
+      lastReview: new Date().toISOString(),
+      firstSeen: new Date().toISOString(),
+    };
+  }
+}
+
+function nextWord() {
+  state.wordIndex++;
+  showWord();
+  updateComboBar();
+}
+
+function checkBoss() {
+  const input = document.getElementById('bossInput').value.trim().toLowerCase();
+  const word = state.levelWords[state.wordIndex];
+  
+  if (input === word.en.toLowerCase()) {
+    onCorrect();
+    document.getElementById('bossInput').value = '';
+  } else {
+    state.wrongCount++;
+    state.combo = 0;
+    state.lives--;
+    updateHUD();
+    updateComboBar();
+    Audio.wrong();
+    if (state.wrongCount >= CONFIG.mnemonicAfterWrong) showMnemonic();
+    if (state.lives <= 0) {
+      setTimeout(() => gameOver(), 600);
+    }
+  }
+}
+
+document.getElementById('bossInput')?.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') checkBoss();
+});
+
+function showFeedback(msg) {
+  const overlay = document.getElementById('feedbackOverlay');
+  const text = document.getElementById('feedbackText');
+  text.textContent = msg;
+  overlay.style.display = 'flex';
+  setTimeout(() => overlay.style.display = 'none', 500);
+}
+
+function updateHUD() {
+  document.getElementById('hudCoins').textContent = state.coins;
+  document.getElementById('hudLives').textContent = state.lives;
+}
+
+function updateComboBar() {
+  const fill = document.getElementById('comboFill');
+  const pct = Math.min(state.combo / CONFIG.comboStar, 1) * 100;
+  fill.style.width = pct + '%';
+  fill.className = 'combo-fill';
+  if (state.combo >= CONFIG.comboStar) fill.classList.add('star');
+  else if (state.combo >= CONFIG.comboFire) fill.classList.add('fire');
+}
+
+// ==================== LEVEL COMPLETE / GAME OVER ====================
+function completeLevel() {
+  Audio.levelUp();
+  
+  // Save progress
+  const key = getWorldKey(state.currentWorld);
+  if (!state.progress[key]) state.progress[key] = { highestLevel: 0, completed: [], ghostWords: {}, levelWords: {} };
+  const prog = state.progress[key];
+  if (!prog.completed.includes(state.currentLevel)) prog.completed.push(state.currentLevel);
+  if (state.currentLevel > prog.highestLevel) prog.highestLevel = state.currentLevel;
+  if (!prog.levelWords) prog.levelWords = {};
+  prog.levelWords[state.currentLevel] = state.levelWords.map(w => w.en);
+  
+  state.coins += state.earnedCoins;
+  saveProgress();
+  
+  const panel = document.getElementById('levelComplete');
+  document.getElementById('earnedCoins').textContent = state.earnedCoins;
+  document.getElementById('maxCombo').textContent = state.maxCombo;
+  document.getElementById('newWords').textContent = state.newWordCount;
+  document.getElementById('ghostWords').textContent = state.ghostWordCount;
+  panel.style.display = 'flex';
+}
+
+function nextLevel() {
+  document.getElementById('levelComplete').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('worldMap').style.display = 'flex';
+  renderWorldMap();
+}
+
+function gameOver() {
+  alert('💔 命用完了！再来一次吧！');
+  document.getElementById('gameScreen').style.display = 'none';
+  document.getElementById('worldMap').style.display = 'flex';
+  renderWorldMap();
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+function showDashboard() {
+  alert('📊 学习记录（开发中）\n\n本周闯关数: ' + Object.values(state.progress).reduce((s,p) => s + (p.completed?.length||0), 0));
+}
+
+// ==================== INIT ====================
+async function init() {
+  await loadWords();
+}
+
+init();
+</script>
+</body>
+</html>
